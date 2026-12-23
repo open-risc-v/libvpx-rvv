@@ -32,14 +32,15 @@ int64_t vpx_sse_rvv(const uint8_t *a, int a_stride, const uint8_t *b,
 
   if (width <= 0 || height <= 0) return 0;
 
-  vlmax = __riscv_vsetvl_e8m1((size_t)width);
+  vlmax = __riscv_vsetvl_e8m1((size_t)(width < 64 ? width : 64));
   acc = __riscv_vmv_v_x_i32m4(0, vlmax);
   rows_per_flush = SSE_FLUSH_PIXELS / width;
   if (rows_per_flush < 1) rows_per_flush = 1;
 
   for (y = 0; y < height; ++y) {
     for (x = 0; x < width; x += (int)vlmax) {
-      size_t vl = __riscv_vsetvl_e8m1((size_t)(width - x));
+      size_t rem = (size_t)(width - x);
+      size_t vl = rem < vlmax ? rem : vlmax;
       vuint8m1_t va = __riscv_vle8_v_u8m1(a + x, vl);
       vuint8m1_t vb = __riscv_vle8_v_u8m1(b + x, vl);
       /* u8 → u16 → 视作 i16，再相减：差落在 [-255, 255]，不会绕回 */
@@ -50,7 +51,7 @@ int64_t vpx_sse_rvv(const uint8_t *a, int a_stride, const uint8_t *b,
       vint16m2_t d = __riscv_vsub_vv_i16m2(da, db, vl);
 
       /* 必须用有符号 vwmacc：差是负的，按无符号解释会把 0xFFxx 当成大正数 */
-      acc = __riscv_vwmacc_vv_i32m4(acc, d, d, vl);
+      acc = __riscv_vwmacc_vv_i32m4_tu(acc, d, d, vl);
     }
 
     a += a_stride;

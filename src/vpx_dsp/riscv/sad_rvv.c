@@ -39,7 +39,7 @@ static unsigned sad_rvv(const uint8_t *src, int src_stride,
       vuint8m1_t d = __riscv_vsub_vv_u8m1(hi, lo, v);
       /* u8mf2 -> u16m1 零扩展累加：vwaddu.wv 要求 vs1 的 LMUL 比 vs2 小一号，
          所以 diff 用 u8mf2、累加器用 u16m1（两者 MVL 相同，VLEN=256 时都是 16）。 */
-      acc = __riscv_vwaddu_wv_u16m2(acc, d, v);
+      acc = __riscv_vwaddu_wv_u16m2_tu(acc, acc, d, v);
       x += (int)v;
     }
     src += src_stride;
@@ -75,7 +75,7 @@ static unsigned sad_rvv_small(const uint8_t *src, int src_stride,
       vuint8mf2_t b = __riscv_vle8_v_u8mf2(ref + x, v);
       vuint8mf2_t hi = __riscv_vmaxu_vv_u8mf2(a, b, v);
       vuint8mf2_t lo = __riscv_vminu_vv_u8mf2(a, b, v);
-      acc = __riscv_vwaddu_wv_u16m1(acc, __riscv_vsub_vv_u8mf2(hi, lo, v), v);
+      acc = __riscv_vwaddu_wv_u16m1_tu(acc, acc, __riscv_vsub_vv_u8mf2(hi, lo, v), v);
       x += (int)v;
     }
     src += src_stride;

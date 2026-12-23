@@ -42,7 +42,7 @@ void vpx_variance_rvv(const uint8_t *src, int src_stride, const uint8_t *ref,
   int32_t tmp_ss[64], tmp_s[64];
   int y, x, i;
 
-  vlmax = __riscv_vsetvl_e8m1((size_t)w);
+  vlmax = __riscv_vsetvl_e8m1((size_t)(w < 64 ? w : 64));
   acc_ss = __riscv_vmv_v_x_i32m4(0, vlmax);
   acc_s = __riscv_vmv_v_x_i32m4(0, vlmax);
 
@@ -51,7 +51,8 @@ void vpx_variance_rvv(const uint8_t *src, int src_stride, const uint8_t *ref,
 
   for (y = 0; y < h; ++y) {
     for (x = 0; x < w; x += (int)vlmax) {
-      size_t vl = __riscv_vsetvl_e8m1((size_t)(w - x));
+      size_t rem = (size_t)(w - x);
+      size_t vl = rem < vlmax ? rem : vlmax;
       vuint8m1_t va = __riscv_vle8_v_u8m1(src + x, vl);
       vuint8m1_t vb = __riscv_vle8_v_u8m1(ref + x, vl);
       /* u8 -> u16 -> 当作 i16 再相减：差落在 [-255, 255]，不会无符号绕回 */
@@ -61,9 +62,9 @@ void vpx_variance_rvv(const uint8_t *src, int src_stride, const uint8_t *ref,
           __riscv_vreinterpret_v_u16m2_i16m2(__riscv_vzext_vf2_u16m2(vb, vl));
       vint16m2_t d = __riscv_vsub_vv_i16m2(da, db, vl);
 
-      acc_s = __riscv_vwadd_wv_i32m4(acc_s, d, vl);
+      acc_s = __riscv_vwadd_wv_i32m4_tu(acc_s, acc_s, d, vl);
       /* 必须用有符号 vwmacc：差为负时按无符号解释会把 0xFFxx 当成大正数 */
-      acc_ss = __riscv_vwmacc_vv_i32m4(acc_ss, d, d, vl);
+      acc_ss = __riscv_vwmacc_vv_i32m4_tu(acc_ss, d, d, vl);
     }
 
     src += src_stride;
